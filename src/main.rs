@@ -458,7 +458,7 @@ mod cmd {
                 if focused.is_file() {
                     app.handle_cmd(app.cfg.cmd_on_enter.clone().as_str());
                     return;
-                } else if focused.is_dir() {
+                } else if focused.is_dir() || focused.is_symlink() {
                     app.append_cwd(&app.focused.name.clone().into());
                     app.update_listing();
                     app.update_results();
@@ -2556,6 +2556,9 @@ mod node_info {
         pub fn is_image(&self) -> bool {
             return self.node_type == NodeType::Image;
         }
+        pub fn is_symlink(&self) -> bool {
+            return self.node_type == NodeType::Symlink;
+        }
         pub fn is_unknown(&self) -> bool {
             return self.node_type == NodeType::Unknown;
         }
@@ -3405,6 +3408,11 @@ impl<'a> App<'a> {
                     // Populated elsewhere
                     self.preview_content = Text::styled(
                         "Shortcut preview not supported.",
+                        Style::default().fg(self.cs.error),
+                    );
+                } else if self.focused.is_symlink() {
+                    self.preview_content = Text::styled(
+                        "Symlink preview not supported.",
                         Style::default().fg(self.cs.error),
                     );
                 } else if self.focused.is_unknown() {
