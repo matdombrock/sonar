@@ -439,6 +439,7 @@ mod cmd {
                     if cmd_data.params.len() > 0 {
                         // Open command window for params
                         app.command_input = format!("{} ", cmd_data.cmd);
+                        app.cursor = app.command_input.len();
                         app.show_command_window = true;
                         return;
                     }
@@ -3697,6 +3698,7 @@ impl<'a> App<'a> {
         // If so just open command window to ask for args
         if cmd.contains(ASK) {
             self.command_input = cmd.replace(ASK, "").to_string();
+            self.cursor = self.command_input.len();
             self.show_command_window = true;
             return LoopReturn::Continue;
         }
@@ -3877,11 +3879,6 @@ impl<'a> App<'a> {
         Ok(())
     }
     fn render(&mut self, frame: &mut Frame) {
-        fn lines_to_percent(lines: usize) -> u16 {
-            let term_height = terminal::size().map(|(_, h)| h as usize).unwrap_or(24);
-            let percent = (lines as f32 / term_height as f32) * 100.0;
-            percent.min(100.0) as u16
-        }
         fn centered_rect(percent_x: u16, percent_y: u16, area: Rect) -> Rect {
             let popup_layout = Layout::default()
                 .direction(Direction::Vertical)
@@ -4108,19 +4105,18 @@ impl<'a> App<'a> {
         let image: StatefulImage<StatefulProtocol> = StatefulImage::default();
         match self.preview_image {
             Some(ref mut img) => {
-                if !self.focused.is_image() {
-                    return;
+                if self.focused.is_image() {
+                    let mut new_area = Rect {
+                        x: self.lay_preview_area.x + 1,
+                        y: self.lay_preview_area.y + 5,
+                        width: self.lay_preview_area.width - 2,
+                        height: self.lay_preview_area.height - 2,
+                    };
+                    if new_area.width > self.cfg.max_image_width {
+                        new_area.width = self.cfg.max_image_width;
+                    }
+                    frame.render_stateful_widget(image, new_area, img);
                 }
-                let mut new_area = Rect {
-                    x: self.lay_preview_area.x + 1,
-                    y: self.lay_preview_area.y + 5,
-                    width: self.lay_preview_area.width - 2,
-                    height: self.lay_preview_area.height - 2,
-                };
-                if new_area.width > self.cfg.max_image_width {
-                    new_area.width = self.cfg.max_image_width;
-                }
-                frame.render_stateful_widget(image, new_area, img);
             }
             None => {}
         }
@@ -4129,7 +4125,25 @@ impl<'a> App<'a> {
         let popup_width = if area.width < threshold { 90 } else { 50 };
         // --- Command Window ---
         if self.show_command_window {
-            let popup_area = centered_rect(popup_width, lines_to_percent(3), area);
+            let popup_area = {
+                let vert = Layout::default()
+                    .direction(Direction::Vertical)
+                    .constraints([
+                        Constraint::Fill(1),
+                        Constraint::Length(3),
+                        Constraint::Fill(1),
+                    ])
+                    .split(area);
+                let horiz = Layout::default()
+                    .direction(Direction::Horizontal)
+                    .constraints([
+                        Constraint::Percentage((100 - popup_width) / 2),
+                        Constraint::Percentage(popup_width),
+                        Constraint::Percentage((100 - popup_width) / 2),
+                    ])
+                    .split(vert[1]);
+                horiz[1]
+            };
             let cmd_input_split_a =
                 &self.command_input[..self.cursor.min(self.command_input.len())];
             let cmd_input_split_b =
