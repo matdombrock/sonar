@@ -4173,6 +4173,8 @@ async fn main() -> Result<()> {
 
     disable_raw_mode()?;
     util::cls();
-    println!("{} exited successfully.", APP_NAME);
+    // println!("{} exited successfully.", APP_NAME);
+    // print the cwd
+    println!("{}", util::fpath(&app.cwd));
     Ok(())
 }
